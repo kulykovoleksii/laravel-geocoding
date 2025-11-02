@@ -1,0 +1,54 @@
+{
+    "name": "kulykovoleksii/laravel-geocoding",
+    "description": "Universal geocoding and postal code lookup for Laravel with support for multiple countries",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "laravel",
+        "geocoding",
+        "postal-code",
+        "postcode",
+        "address",
+        "geolocation",
+        "uk-postcodes",
+        "google-maps"
+    ],
+    "authors": [
+        {
+            "name": "Oleksii Kulykov",
+            "email": "oleksii.eng@gmail.com"
+        }
+    ],
+    "require": {
+        "php": "^8.1|^8.2|^8.3",
+        "illuminate/support": "^10.0|^11.0",
+        "illuminate/database": "^10.0|^11.0",
+        "illuminate/http": "^10.0|^11.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^8.0|^9.0",
+        "phpunit/phpunit": "^10.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Kulykovoleksii\\Geocoding\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Kulykovoleksii\\Geocoding\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Kulykovoleksii\\Geocoding\\GeocodingServiceProvider"
+            ],
+            "aliases": {
+                "Geocoding": "Kulykovoleksii\\Geocoding\\Facades\\Geocoding"
+            }
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

@@ -1,9 +1,10 @@
 {
     "name": "kulykovoleksii/laravel-geocoding",
-    "description": "Universal geocoding and postal code lookup for Laravel with support for multiple countries",
+    "description": "Universal geocoding and postal code lookup for PHP with support for multiple countries. Framework-agnostic core with first-class Laravel integration.",
     "type": "library",
     "license": "MIT",
     "keywords": [
+        "php",
         "laravel",
         "geocoding",
         "postal-code",
@@ -21,13 +22,14 @@
     ],
     "require": {
         "php": "^8.1|^8.2|^8.3",
-        "illuminate/support": "^10.0|^11.0",
-        "illuminate/database": "^10.0|^11.0",
-        "illuminate/http": "^10.0|^11.0"
+        "guzzlehttp/guzzle": "^7.0",
+        "psr/log": "^1.1|^2.0|^3.0",
+        "illuminate/support": "^10.0|^11.0|^12.0",
+        "illuminate/database": "^10.0|^11.0|^12.0"
     },
     "require-dev": {
         "orchestra/testbench": "^8.0|^9.0",
-        "phpunit/phpunit": "^10.0"
+        "phpunit/phpunit": "^10.0|^11.0"
     },
     "autoload": {
         "psr-4": {
@@ -48,6 +50,9 @@
                 "Geocoding": "Kulykovoleksii\\Geocoding\\Facades\\Geocoding"
             }
         }
+    },
+    "scripts": {
+        "test": "vendor/bin/phpunit"
     },
     "minimum-stability": "dev",
     "prefer-stable": true

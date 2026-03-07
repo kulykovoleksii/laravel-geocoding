@@ -2,8 +2,11 @@
 
 namespace Kulykovoleksii\Geocoding\Services\Geocoding;
 
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
+use GuzzleHttp\Client;
+use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Exception\GuzzleException;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 /**
  * Free UK postcode lookup using postcodes.io API
@@ -13,35 +16,51 @@ class PostcodesIoGeocoder implements GeocoderInterface
 {
     private const API_BASE = 'https://api.postcodes.io';
 
+    private readonly ClientInterface $httpClient;
+    private readonly LoggerInterface $logger;
+
+    public function __construct(
+        ?ClientInterface $httpClient = null,
+        ?LoggerInterface $logger = null,
+    ) {
+        $this->httpClient = $httpClient ?? new Client();
+        $this->logger = $logger ?? new NullLogger();
+    }
+
     public function lookupPostalCode(string $postalCode): ?AddressResult
     {
         try {
-            $response = Http::get(self::API_BASE . '/postcodes/' . urlencode($postalCode));
+            $response = $this->httpClient->request(
+                'GET',
+                self::API_BASE . '/postcodes/' . urlencode($postalCode)
+            );
 
-            if (!$response->successful() || $response->json('status') !== 200) {
+            $data = json_decode($response->getBody()->getContents(), true);
+
+            if (($data['status'] ?? 0) !== 200 || empty($data['result'])) {
                 return null;
             }
 
-            $data = $response->json('result');
+            $result = $data['result'];
 
             return new AddressResult(
-                postalCode: $data['postcode'],
+                postalCode: $result['postcode'],
                 countryCode: 'GB',
-                street: null, // postcodes.io doesn't provide street level data
-                district: $data['admin_district'] ?? null,
-                city: $data['parish'] ?? $data['admin_ward'] ?? null,
-                state: $data['region'] ?? null,
-                latitude: $data['latitude'] ?? null,
-                longitude: $data['longitude'] ?? null,
+                street: null,
+                district: $result['admin_district'] ?? null,
+                city: $result['parish'] ?? $result['admin_ward'] ?? null,
+                state: $result['region'] ?? null,
+                latitude: $result['latitude'] ?? null,
+                longitude: $result['longitude'] ?? null,
                 metadata: [
-                    'country' => $data['country'] ?? null,
-                    'parliamentary_constituency' => $data['parliamentary_constituency'] ?? null,
-                    'european_electoral_region' => $data['european_electoral_region'] ?? null,
-                    'codes' => $data['codes'] ?? null,
+                    'country' => $result['country'] ?? null,
+                    'parliamentary_constituency' => $result['parliamentary_constituency'] ?? null,
+                    'european_electoral_region' => $result['european_electoral_region'] ?? null,
+                    'codes' => $result['codes'] ?? null,
                 ],
             );
-        } catch (\Exception $e) {
-            Log::error('Postcodes.io API error', [
+        } catch (GuzzleException $e) {
+            $this->logger->error('Postcodes.io API error', [
                 'postal_code' => $postalCode,
                 'error' => $e->getMessage(),
             ]);
@@ -51,46 +70,44 @@ class PostcodesIoGeocoder implements GeocoderInterface
 
     public function geocode(string $address): ?AddressResult
     {
-        // postcodes.io doesn't support full address geocoding
         return null;
     }
 
     public function reverseGeocode(float $latitude, float $longitude): ?AddressResult
     {
         try {
-            $response = Http::get(self::API_BASE . '/postcodes', [
-                'lon' => $longitude,
-                'lat' => $latitude,
-                'limit' => 1,
+            $response = $this->httpClient->request('GET', self::API_BASE . '/postcodes', [
+                'query' => [
+                    'lon' => $longitude,
+                    'lat' => $latitude,
+                    'limit' => 1,
+                ],
             ]);
 
-            if (!$response->successful() || $response->json('status') !== 200) {
+            $data = json_decode($response->getBody()->getContents(), true);
+
+            if (($data['status'] ?? 0) !== 200 || empty($data['result'])) {
                 return null;
             }
 
-            $results = $response->json('result');
-            if (empty($results)) {
-                return null;
-            }
-
-            $data = $results[0];
+            $result = $data['result'][0];
 
             return new AddressResult(
-                postalCode: $data['postcode'],
+                postalCode: $result['postcode'],
                 countryCode: 'GB',
                 street: null,
-                district: $data['admin_district'] ?? null,
-                city: $data['parish'] ?? $data['admin_ward'] ?? null,
-                state: $data['region'] ?? null,
-                latitude: $data['latitude'] ?? null,
-                longitude: $data['longitude'] ?? null,
+                district: $result['admin_district'] ?? null,
+                city: $result['parish'] ?? $result['admin_ward'] ?? null,
+                state: $result['region'] ?? null,
+                latitude: $result['latitude'] ?? null,
+                longitude: $result['longitude'] ?? null,
                 metadata: [
-                    'country' => $data['country'] ?? null,
-                    'distance' => $data['distance'] ?? null,
+                    'country' => $result['country'] ?? null,
+                    'distance' => $result['distance'] ?? null,
                 ],
             );
-        } catch (\Exception $e) {
-            Log::error('Postcodes.io reverse geocoding error', [
+        } catch (GuzzleException $e) {
+            $this->logger->error('Postcodes.io reverse geocoding error', [
                 'latitude' => $latitude,
                 'longitude' => $longitude,
                 'error' => $e->getMessage(),

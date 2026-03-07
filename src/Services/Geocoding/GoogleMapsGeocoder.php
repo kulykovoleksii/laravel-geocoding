@@ -2,8 +2,11 @@
 
 namespace Kulykovoleksii\Geocoding\Services\Geocoding;
 
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
+use GuzzleHttp\Client;
+use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Exception\GuzzleException;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 /**
  * Universal geocoder using Google Maps Geocoding API
@@ -13,9 +16,16 @@ class GoogleMapsGeocoder implements GeocoderInterface
 {
     private const API_BASE = 'https://maps.googleapis.com/maps/api/geocode/json';
 
+    private readonly ClientInterface $httpClient;
+    private readonly LoggerInterface $logger;
+
     public function __construct(
-        private readonly string $apiKey
+        private readonly string $apiKey,
+        ?ClientInterface $httpClient = null,
+        ?LoggerInterface $logger = null,
     ) {
+        $this->httpClient = $httpClient ?? new Client();
+        $this->logger = $logger ?? new NullLogger();
     }
 
     public function lookupPostalCode(string $postalCode): ?AddressResult
@@ -26,24 +36,22 @@ class GoogleMapsGeocoder implements GeocoderInterface
     public function geocode(string $address): ?AddressResult
     {
         try {
-            $response = Http::get(self::API_BASE, [
-                'address' => $address,
-                'key' => $this->apiKey,
+            $response = $this->httpClient->request('GET', self::API_BASE, [
+                'query' => [
+                    'address' => $address,
+                    'key' => $this->apiKey,
+                ],
             ]);
 
-            if (!$response->successful()) {
-                return null;
-            }
+            $data = json_decode($response->getBody()->getContents(), true);
 
-            $data = $response->json();
-
-            if ($data['status'] !== 'OK' || empty($data['results'])) {
+            if (($data['status'] ?? '') !== 'OK' || empty($data['results'])) {
                 return null;
             }
 
             return $this->parseResult($data['results'][0]);
-        } catch (\Exception $e) {
-            Log::error('Google Maps Geocoding API error', [
+        } catch (GuzzleException $e) {
+            $this->logger->error('Google Maps Geocoding API error', [
                 'address' => $address,
                 'error' => $e->getMessage(),
             ]);
@@ -54,24 +62,22 @@ class GoogleMapsGeocoder implements GeocoderInterface
     public function reverseGeocode(float $latitude, float $longitude): ?AddressResult
     {
         try {
-            $response = Http::get(self::API_BASE, [
-                'latlng' => "$latitude,$longitude",
-                'key' => $this->apiKey,
+            $response = $this->httpClient->request('GET', self::API_BASE, [
+                'query' => [
+                    'latlng' => "$latitude,$longitude",
+                    'key' => $this->apiKey,
+                ],
             ]);
 
-            if (!$response->successful()) {
-                return null;
-            }
+            $data = json_decode($response->getBody()->getContents(), true);
 
-            $data = $response->json();
-
-            if ($data['status'] !== 'OK' || empty($data['results'])) {
+            if (($data['status'] ?? '') !== 'OK' || empty($data['results'])) {
                 return null;
             }
 
             return $this->parseResult($data['results'][0]);
-        } catch (\Exception $e) {
-            Log::error('Google Maps Reverse Geocoding API error', [
+        } catch (GuzzleException $e) {
+            $this->logger->error('Google Maps Reverse Geocoding API error', [
                 'latitude' => $latitude,
                 'longitude' => $longitude,
                 'error' => $e->getMessage(),
@@ -82,13 +88,9 @@ class GoogleMapsGeocoder implements GeocoderInterface
 
     public function supportsCountry(string $countryCode): bool
     {
-        // Google Maps supports all countries
         return true;
     }
 
-    /**
-     * Parse Google Maps API result into AddressResult
-     */
     private function parseResult(array $result): ?AddressResult
     {
         $components = $this->extractAddressComponents($result['address_components'] ?? []);
@@ -119,9 +121,6 @@ class GoogleMapsGeocoder implements GeocoderInterface
         );
     }
 
-    /**
-     * Extract address components from Google Maps response
-     */
     private function extractAddressComponents(array $components): array
     {
         $result = [];
@@ -161,9 +160,6 @@ class GoogleMapsGeocoder implements GeocoderInterface
         return $result;
     }
 
-    /**
-     * Build street address from components
-     */
     private function buildStreet(array $components): ?string
     {
         $parts = [];
